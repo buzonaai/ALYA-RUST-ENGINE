@@ -1,0 +1,46 @@
+"""Window focus, restore and file checks (pure logic, tested anywhere; the Windows calls stay in alya.py)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+
+def is_external(window: dict | None, me_pid: int, shell_classes, excluded=()) -> bool:
+    """A window that belongs to another program, is not the desktop or taskbar, and is not excluded."""
+    if not window or not window.get("hwnd"):
+        return False
+    shell = {str(c).lower() for c in shell_classes}
+    if window.get("pid") == me_pid or str(window.get("cls", "")).lower() in shell:
+        return False
+    return window.get("hwnd") not in excluded
+
+
+def external_window(fg_hwnd: int, me_pid: int, windows, shell_classes, excluded=()) -> dict | None:
+    current = next((w for w in windows if w.get("hwnd") == fg_hwnd), None)
+    return current if is_external(current, me_pid, shell_classes, excluded) else None
+
+
+def choose_active_window(fg_hwnd: int, me_pid: int, windows, last_hwnd: int, shell_classes, excluded=()) -> dict | None:
+    """The window the user means. If Alya's own window has focus, use the last external window instead."""
+    found = external_window(fg_hwnd, me_pid, windows, shell_classes, excluded)
+    if found is not None:
+        return found
+    if last_hwnd:
+        last = next((w for w in windows if w.get("hwnd") == last_hwnd), None)
+        if is_external(last, me_pid, shell_classes, excluded):
+            return last
+    return None
+
+
+def windows_to_restore(windows, me_pid: int, shell_classes, is_minimised, excluded=()) -> list[int]:
+    return [w["hwnd"] for w in windows
+            if is_external(w, me_pid, shell_classes, excluded) and is_minimised(w["hwnd"])]
+
+
+def verify_saved_file(path) -> bool:
+    """True only if the file really exists and has content."""
+    try:
+        target = Path(path)
+        return target.is_file() and target.stat().st_size > 0
+    except OSError:
+        return False

@@ -1,0 +1,17 @@
+Alya settings - examples. This file is documentation only. Alya does not read it.
+Settings are stored in the memory database. Change them from the command line in the Alya folder:
+
+  .venv\Scripts\python.exe alya_memory.py set <name> <value>
+  .venv\Scripts\python.exe alya_memory.py get <name>
+  .venv\Scripts\python.exe alya_memory.py prefs
+
+Setting        Example value   Meaning
+language       auto            auto, en, ur, roman-ur. Chooses the reply language.
+monitor_enabled true           true or false. Background battery, memory and processor checks.
+monitor_interval 60            Seconds between checks (minimum 15).
+monitor_cooldown 1800          Seconds before the same kind of alert can repeat.
+quiet_start    23              Hour (0-23) quiet hours begin. Normal alerts are held.
+quiet_end      7               Hour (0-23) quiet hours end.
+
+Secrets: the Groq key is NOT stored here. setup.bat saves it as the environment variable GROQ_API_KEY
+for your Windows account. Never put keys in files in this folder.

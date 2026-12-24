@@ -1,0 +1,7 @@
+# Optional: Windows notification access for WhatsApp alerts. Windows only.
+# Used by alya_notifications.py. If these do not install, WhatsApp alerts stay off.
+winrt-runtime; sys_platform == "win32"
+winrt-Windows.Foundation; sys_platform == "win32"
+winrt-Windows.Foundation.Collections; sys_platform == "win32"
+winrt-Windows.UI.Notifications; sys_platform == "win32"
+winrt-Windows.UI.Notifications.Management; sys_platform == "win32"

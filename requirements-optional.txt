@@ -1,0 +1,9 @@
+# Optional features. setup.bat installs these after the required packages.
+# If one does not install, Alya still runs and only that feature is unavailable.
+ollama
+spotipy
+yt-dlp
+pycaw
+screen-brightness-control
+pypdf
+python-docx

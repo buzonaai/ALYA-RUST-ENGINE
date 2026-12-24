@@ -1,0 +1,6 @@
+{
+  "pause_seconds": 2.5,
+  "speech_rate_percent": -10,
+  "pyttsx3_rate": 150,
+  "transcript_cleanup": true
+}

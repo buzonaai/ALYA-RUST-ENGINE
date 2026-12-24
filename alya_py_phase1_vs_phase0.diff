@@ -1,0 +1,121 @@
+--- /home/claude/alya_p0_p1_base/alya.py	2026-12-19 14:16:02.513252400 +0000
++++ /home/claude/Alya_2.0/alya.py	2026-12-19 14:15:12.378522625 +0000
+@@ -110,6 +110,18 @@
+     def _tl_mark_once(*_a, **_k):
+         pass
+ 
++import alya_guard  # keyboard, window and launch safety (Phase 1 security fixes)
++import alya_transcript  # transcript cleanup and merge decision (Phase 1)
++
++
++def _keyboard_refusal_for_text():
++    return alya_guard.typing_refusal(alya_guard.foreground_window_info())
++
++
++def _keyboard_refusal_for_keys(keys):
++    return alya_guard.keys_refusal(keys, alya_guard.foreground_window_info())
++
++
+ ALYA_VERSION = "1.0.1"
+ 
+ # ═════════════════════════════════════════════════════════════════════════════
+@@ -200,6 +212,10 @@
+ PAUSE_THRESHOLD = 1.1               # seconds of silence that end a phrase (breathing no longer cuts you off)
+ MERGE_WAIT = 0.8                    # extra wait so a sentence split by a long pause is joined back together
+ PHRASE_TIME_LIMIT = 15
++# ---- Phase 1 switches: all False means Alya 1.0 behaviour ----
++CONDITIONAL_MERGE = False         # use the merge window only when the phrase looks unfinished
++TRANSCRIPT_CLEANUP = False        # remove noise tags such as [BLANK_AUDIO] from transcripts
++EARLY_FEEDBACK = False            # show 'Working on it.' as soon as an action starts
+ MIN_PHRASE_SECONDS = 0.45           # ignore clicks/coughs shorter than this
+ 
+ # Speech
+@@ -710,6 +726,8 @@
+                 _tl_mark("stt_request")
+                 text = self._transcribe(audio)
+                 _tl_mark("stt_response", chars=len(text or ""))
++                if TRANSCRIPT_CLEANUP:
++                    text = alya_transcript.clean(text or "")
+                 if text:
+                     self.app.on_heard(text)
+             except sr.UnknownValueError:
+@@ -739,7 +757,13 @@
+ def launch_app(cmd: str) -> bool:
+     try:
+         if IS_WIN:
+-            subprocess.Popen(["cmd", "/c", "start", "", cmd], shell=False, creationflags=NO_WINDOW)
++            method, target = alya_guard.plan_windows_launch(cmd, os.path.isfile(cmd))
++            if method == "refuse":
++                return False
++            if method == "startfile":
++                os.startfile(target)                     # type: ignore[attr-defined]
++            else:
++                subprocess.Popen(["cmd", "/c", "start", "", target], shell=False, creationflags=NO_WINDOW)
+         elif IS_MAC:
+             subprocess.Popen(["open", "-a", cmd])
+         else:
+@@ -1610,8 +1634,8 @@
+                 if not launch_app(cmd):
+                     continue
+             else:
+-                subprocess.Popen(["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command",
+-                                  "Start-Process '" + cmd.replace("'", "''") + "'"], creationflags=NO_WINDOW)
++                argv, env = alya_guard.powershell_start(cmd, os.path.isfile(cmd))
++                subprocess.Popen(argv, env=env, creationflags=NO_WINDOW)
+         except Exception as e:
+             _log_open(f"{label}: {e}", "ERROR")
+             continue
+@@ -2803,11 +2827,17 @@
+ 
+     # ---- keyboard / mouse -------------------------------------------------------------------
+     def t_type_text(self, text: str):
++        refusal = _keyboard_refusal_for_text()
++        if refusal:
++            return refusal
+         time.sleep(0.8)
+         type_text(text)
+         return ""
+ 
+     def t_press_keys(self, keys: str):
++        refusal = _keyboard_refusal_for_keys(keys)
++        if refusal:
++            return refusal
+         alias = {"control": "ctrl", "windows": "win", "window": "win", "escape": "esc", "return": "enter",
+                  "cmd": "command", "super": "win"}
+         parts = [alias.get(p, p) for p in re.split(r"[\s+]+", keys.lower()) if p and p != "plus"]
+@@ -3350,10 +3380,16 @@
+             pyautogui.press("volumemute")
+             return ""
+         if m := re.match(r"^type\s+(.+)$", raw.strip(), re.I):
++            refusal = _keyboard_refusal_for_text()
++            if refusal:
++                return refusal
+             time.sleep(0.8)
+             type_text(m.group(1))
+             return ""
+         if m := re.match(r"^press\s+(.+)$", low):
++            refusal = _keyboard_refusal_for_keys(m.group(1))
++            if refusal:
++                return refusal
+             key = KEYS.get(m.group(1).strip())
+             if key:
+                 pyautogui.press(key)
+@@ -3375,6 +3411,8 @@
+             what = self.tools.describe(name, args)
+             app.notify(f"Confirm: {what}  ->  say yes or no", speak=f"{what}. Say yes to confirm, or no to cancel.")
+             return
++        if EARLY_FEEDBACK:
++            app.notify("Working on it.")
+         app.say_local(self.tools.call(name, args))
+ 
+     def _resolve_pending(self, low: str) -> bool:
+@@ -5576,7 +5614,8 @@
+         """Hold a command briefly: if you pause mid-sentence, the next piece is glued on before she acts."""
+         _tl_mark("dispatch", chars=len(command))
+         low = command.lower().strip(" .!?,")
+-        if (MERGE_WAIT <= 0 or self.brain.pending is not None or low in YES or low in NO
++        if (MERGE_WAIT <= 0 or (CONDITIONAL_MERGE and not alya_transcript.needs_merge_wait(command))
++                or self.brain.pending is not None or low in YES or low in NO
+                 or STOP_RE.match(low)):
+             self._flush_frags(command)
+             return

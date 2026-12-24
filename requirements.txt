@@ -1,0 +1,22 @@
+# Alya - required packages. Install through setup.bat only (it uses Python 3.12, 64-bit, in .venv).
+#
+# PyAudio and pygame-ce are pinned to the versions that have ready-made Windows files for Python 3.12.
+# Do not switch PyAudio or pygame to other versions: without a ready-made file, pip must compile them
+# and fails on most PCs with "Microsoft Visual C++ 14.0 or greater is required".
+PyAudio==0.2.14
+pygame-ce==2.5.8
+customtkinter>=5.2
+SpeechRecognition>=3.10
+pyttsx3>=2.90
+psutil>=5.9
+mss>=9.0
+pillow>=10.0
+pyautogui>=0.9.54
+groq>=0.9
+edge-tts>=6.1
+numpy>=1.26
+faster-whisper>=1.0
+google-auth-oauthlib>=1.2
+google-api-python-client>=2.120
+google-auth>=2.29
+send2trash>=1.8

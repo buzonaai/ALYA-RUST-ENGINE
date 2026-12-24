@@ -1,0 +1,52 @@
+"""Decisions that were buried in alya.py, pulled out so they can be tested anywhere (pure logic)."""
+
+from __future__ import annotations
+
+import re
+
+# Only these exact words confirm a risky action. A prefix such as "ok, tell me..." never confirms.
+STRICT_YES = {"yes", "yeah", "yep", "yup", "sure", "confirm", "confirmed", "do it", "go ahead", "yes please",
+              "yes do it", "yes go ahead", "okay do it", "ok do it", "proceed"}
+
+
+def is_strict_yes(low: str) -> bool:
+    return (low or "").strip(" .!?,").lower() in STRICT_YES
+
+
+def allow_capture(now: float, barge_t: float, gated: bool, window: float = 30.0) -> bool:
+    """A phrase is kept when Alya is not busy, OR when you interrupted her just now (so your request isn't lost)."""
+    if barge_t and now - barge_t < window:
+        return True
+    return not gated
+
+
+_TOPIC = re.compile(r"\b(ram|memory|cpu|processor|disk|storage|battery|gpu|graphics card|video card|graphics)\b", re.I)
+_ASK = re.compile(r"\b(how much|how is|how's|hows|show|check|status|usage|use|used|free|left|available|percent|full|"
+                  r"running|load|temperature|temp|health|doctor|diagnos\w*)\b", re.I)
+_EXPLAIN = re.compile(
+    r"\b(explain|difference|define|meaning|why|how does|how do|compare|versus|vs\.?|between|tell me about)\b"
+    r"|\bwhat (?:is|are|does)\s+(?!my\b|the (?:current|amount|usage|percent)\b)"
+    r"|\bwhat's\s+(?!my\b|the (?:current|amount|usage|percent)\b)", re.I)
+_SYSTEM_PHRASES = re.compile(r"\b(system (?:status|health|check|doctor)|system doctor|diagnos\w*|"
+                             r"how(?:'s| is) my (?:pc|computer|system)|battery)\b", re.I)
+
+
+def is_system_status_request(low: str) -> bool:
+    """True only when the user asks about THIS computer's status. Explanations of concepts are not status requests."""
+    s = (low or "").strip()
+    if not s or _EXPLAIN.search(s):
+        return False
+    return bool(_SYSTEM_PHRASES.search(s)) or bool(_TOPIC.search(s) and _ASK.search(s))
+
+
+_CURRENT_APP = (
+    r"\b(?:which|what)\s+(?:app|application|program|window)\b.*\b(?:am i|is|are)\s+(?:in|using|open|running|active|"
+    r"on top|in front|front)\b"
+    r"|\bwhat(?:'s| is) (?:the )?(?:active|current|open|front|top) (?:app|application|window|program)\b"
+    r"|\bwhich (?:app|window) (?:is )?(?:active|open|in front|on top)\b"
+    r"|\bwhat app am i (?:in|using)\b"
+)
+
+
+def is_current_app_request(low: str) -> bool:
+    return bool(re.search(_CURRENT_APP, (low or "").lower()))
