@@ -1,0 +1,25 @@
+# Builds alya_voice_engine.exe on a Windows runner, so nobody needs Rust installed on their own PC.
+# NOT YET RUN: the first run's log is needed to confirm the build.
+name: build-voice-engine
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "engine/**"
+      - ".github/workflows/build-voice-engine.yml"
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Run engine unit tests
+        run: cargo test --release --manifest-path engine/Cargo.toml
+      - name: Build release executable
+        run: cargo build --release --manifest-path engine/Cargo.toml
+      - name: Collect executable
+        run: Copy-Item engine/target/release/alya_voice_engine.exe alya_voice_engine.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alya_voice_engine
+          path: alya_voice_engine.exe
